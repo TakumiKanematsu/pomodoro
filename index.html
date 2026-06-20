@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>先延ばし撲滅タイマー</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="集中タイマー" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: linear-gradient(135deg, #0a0a0f 0%, #0d0d1a 50%, #060610 100%);
+      font-family: -apple-system, 'Hiragino Sans', sans-serif;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: env(safe-area-inset-top, 24px) 16px 32px;
+      padding-top: max(env(safe-area-inset-top), 24px);
+    }
+    button { font-family: inherit; }
+    input { font-family: inherit; }
+
+    .header { text-align: center; margin-bottom: 24px; }
+    .header-eyebrow {
+      font-size: 11px; letter-spacing: 4px;
+      text-transform: uppercase; margin-bottom: 6px; opacity: 0.8;
+    }
+    .header-title { font-size: 22px; font-weight: 700; color: #f8fafc; letter-spacing: -0.5px; }
+    .header-sub { margin-top: 8px; font-size: 12px; color: #64748b; }
+    .session-count { font-weight: 700; }
+
+    .mode-switcher {
+      display: flex; gap: 8px; margin-bottom: 28px;
+      background: #111827; border-radius: 12px; padding: 4px;
+      border: 1px solid #1e293b;
+    }
+    .mode-btn {
+      padding: 8px 14px; border-radius: 8px; border: none;
+      cursor: pointer; font-size: 12px; transition: all 0.2s;
+    }
+
+    .timer-wrap { position: relative; margin-bottom: 24px; }
+    .timer-svg { transform: rotate(-90deg); display: block; }
+    .timer-center {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%); text-align: center;
+    }
+    .timer-display {
+      font-size: 48px; font-weight: 800; letter-spacing: -2px;
+      color: #f8fafc; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .timer-mode { font-size: 12px; margin-top: 6px; letter-spacing: 2px; text-transform: uppercase; }
+
+    .controls { display: flex; gap: 12px; margin-bottom: 32px; }
+    .btn-reset {
+      width: 48px; height: 48px; border-radius: 50%;
+      border: 1px solid #1e293b; background: #111827;
+      color: #64748b; font-size: 18px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .btn-start {
+      width: 100px; height: 48px; border-radius: 24px;
+      border: none; font-size: 14px; font-weight: 700;
+      cursor: pointer; letter-spacing: 1px; transition: all 0.2s;
+    }
+
+    .divider { width: 100%; max-width: 340px; border-top: 1px solid #1e293b; margin-bottom: 24px; }
+
+    .todo-section { width: 100%; max-width: 340px; }
+    .todo-label {
+      font-size: 11px; letter-spacing: 3px; color: #475569;
+      margin-bottom: 14px; text-transform: uppercase;
+    }
+    .todo-input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .todo-input {
+      flex: 1; padding: 10px 14px; border-radius: 10px;
+      border: 1px solid #1e293b; background: #111827;
+      color: #e2e8f0; font-size: 14px; outline: none;
+    }
+    .todo-input::placeholder { color: #334155; }
+    .btn-add {
+      padding: 10px 16px; border-radius: 10px; border: none;
+      font-weight: 700; font-size: 16px; cursor: pointer;
+    }
+    .todo-list { display: flex; flex-direction: column; gap: 8px; }
+    .todo-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px; border-radius: 10px;
+      background: #111827; border: 1px solid #1e293b;
+      transition: opacity 0.2s;
+    }
+    .todo-item.done { opacity: 0.5; }
+    .btn-check {
+      width: 20px; height: 20px; border-radius: 6px;
+      border: 2px solid #334155; background: transparent;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; color: #0a0a0f; font-size: 11px; font-weight: 900;
+      transition: all 0.2s;
+    }
+    .todo-text {
+      flex: 1; font-size: 14px; color: #e2e8f0;
+    }
+    .todo-text.done { text-decoration: line-through; color: #475569; }
+    .btn-delete {
+      background: none; border: none; color: #334155;
+      cursor: pointer; font-size: 18px; padding: 0; line-height: 1;
+    }
+    .done-count { text-align: center; margin-top: 16px; font-size: 12px; color: #475569; }
+    .footer { margin-top: 32px; font-size: 11px; color: #1e293b; letter-spacing: 1px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-eyebrow" id="eyebrow">FOCUS MODE</div>
+  <h1 class="header-title">先延ばし撲滅タイマー</h1>
+  <div class="header-sub">今日の集中セッション: <span class="session-count" id="sessionCount">0</span> 回</div>
+</div>
+
+<div class="mode-switcher">
+  <button class="mode-btn" data-mode="focus" onclick="switchMode('focus')">集中</button>
+  <button class="mode-btn" data-mode="short" onclick="switchMode('short')">短い休憩</button>
+  <button class="mode-btn" data-mode="long" onclick="switchMode('long')">長い休憩</button>
+</div>
+
+<div class="timer-wrap">
+  <svg class="timer-svg" width="220" height="220" id="timerSvg">
+    <circle cx="110" cy="110" r="90" fill="none" stroke="#1e293b" stroke-width="8"/>
+    <circle cx="110" cy="110" r="90" fill="none" stroke="#00F5FF" stroke-width="8"
+      stroke-linecap="round" id="progressRing"
+      stroke-dasharray="565.5" stroke-dashoffset="0"
+      style="transition: stroke-dashoffset 1s linear, stroke 0.3s"/>
+  </svg>
+  <div class="timer-center">
+    <div class="timer-display" id="timerDisplay">25:00</div>
+    <div class="timer-mode" id="timerMode" style="color:#00F5FF">集中</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn-reset" onclick="resetTimer()">↺</button>
+  <button class="btn-start" id="startBtn" onclick="toggleTimer()">▶ 開始</button>
+</div>
+
+<div class="divider"></div>
+
+<div class="todo-section">
+  <div class="todo-label">今日のタスク</div>
+  <div class="todo-input-row">
+    <input class="todo-input" id="todoInput" placeholder="タスクを追加..." 
+      onkeydown="if(event.key==='Enter') addTodo()" />
+    <button class="btn-add" id="addBtn" onclick="addTodo()">+</button>
+  </div>
+  <div class="todo-list" id="todoList"></div>
+  <div class="done-count" id="doneCount" style="display:none"></div>
+</div>
+
+<div class="footer">スマホいじりすぎ防止 • ひとつずつ集中</div>
+
+<script>
+  const MODES = {
+    focus: { label: '集中', minutes: 25, color: '#00F5FF' },
+    short:  { label: '短い休憩', minutes: 5,  color: '#A78BFA' },
+    long:   { label: '長い休憩', minutes: 15, color: '#34D399' },
+  };
+
+  let mode = 'focus';
+  let seconds = 25 * 60;
+  let running = false;
+  let sessions = 0;
+  let interval = null;
+  let todos = [];
+  let nextId = 1;
+
+  const C = 2 * Math.PI * 90;
+
+  function switchMode(m) {
+    clearInterval(interval); running = false;
+    mode = m;
+    seconds = MODES[m].minutes * 60;
+    updateUI();
+    updateModeButtons();
+  }
+
+  function updateModeButtons() {
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      const m = btn.dataset.mode;
+      const c = MODES[m].color;
+      if (m === mode) {
+        btn.style.background = c;
+        btn.style.color = '#0a0a0f';
+        btn.style.fontWeight = '700';
+      } else {
+        btn.style.background = 'transparent';
+        btn.style.color = '#64748b';
+        btn.style.fontWeight = '400';
+      }
+    });
+  }
+
+  function updateUI() {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    document.getElementById('timerDisplay').textContent =
+      String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+
+    const total = MODES[mode].minutes * 60;
+    const offset = C * (1 - seconds / total);
+    const ring = document.getElementById('progressRing');
+    ring.style.strokeDashoffset = offset;
+    ring.style.stroke = MODES[mode].color;
+
+    document.getElementById('timerMode').textContent = MODES[mode].label;
+    document.getElementById('timerMode').style.color = MODES[mode].color;
+    document.getElementById('eyebrow').style.color = MODES[mode].color;
+
+    const btn = document.getElementById('startBtn');
+    if (running) {
+      btn.style.background = '#1e293b';
+      btn.style.color = MODES[mode].color;
+      btn.style.boxShadow = 'none';
+      btn.textContent = '⏸ 停止';
+    } else {
+      btn.style.background = MODES[mode].color;
+      btn.style.color = '#0a0a0f';
+      btn.style.boxShadow = `0 0 20px ${MODES[mode].color}40`;
+      btn.textContent = '▶ 開始';
+    }
+
+    document.getElementById('addBtn').style.background = MODES[mode].color;
+    document.getElementById('addBtn').style.color = '#0a0a0f';
+    document.getElementById('sessionCount').style.color = MODES[mode].color;
+    document.getElementById('sessionCount').textContent = sessions;
+  }
+
+  function toggleTimer() {
+    running = !running;
+    if (running) {
+      interval = setInterval(() => {
+        seconds--;
+        if (seconds <= 0) {
+          seconds = 0;
+          clearInterval(interval);
+          running = false;
+          if (mode === 'focus') sessions++;
+          updateUI();
+          alert(MODES[mode].label + ' 終了！お疲れさまでした 🎉');
+        }
+        updateUI();
+      }, 1000);
+    } else {
+      clearInterval(interval);
+    }
+    updateUI();
+  }
+
+  function resetTimer() {
+    clearInterval(interval); running = false;
+    seconds = MODES[mode].minutes * 60;
+    updateUI();
+  }
+
+  function addTodo() {
+    const input = document.getElementById('todoInput');
+    const text = input.value.trim();
+    if (!text) return;
+    todos.push({ id: nextId++, text, done: false });
+    input.value = '';
+    renderTodos();
+  }
+
+  function toggleTodo(id) {
+    todos = todos.map(t => t.id === id ? {...t, done: !t.done} : t);
+    renderTodos();
+  }
+
+  function deleteTodo(id) {
+    todos = todos.filter(t => t.id !== id);
+    renderTodos();
+  }
+
+  function renderTodos() {
+    const list = document.getElementById('todoList');
+    const color = MODES[mode].color;
+    list.innerHTML = todos.map(t => `
+      <div class="todo-item ${t.done ? 'done' : ''}">
+        <button class="btn-check" onclick="toggleTodo(${t.id})"
+          style="border-color:${t.done ? color : '#334155'};background:${t.done ? color : 'transparent'}">
+          ${t.done ? '✓' : ''}
+        </button>
+        <span class="todo-text ${t.done ? 'done' : ''}">${t.text}</span>
+        <button class="btn-delete" onclick="deleteTodo(${t.id})">×</button>
+      </div>
+    `).join('');
+
+    const done = todos.filter(t => t.done).length;
+    const el = document.getElementById('doneCount');
+    if (done > 0) {
+      el.style.display = 'block';
+      el.textContent = `${done}/${todos.length} 完了 🎉`;
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  // Init
+  updateModeButtons();
+  updateUI();
+</script>
+</body>
+</html>
